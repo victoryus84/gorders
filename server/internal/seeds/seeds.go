@@ -19,7 +19,7 @@ func RunAllSeeds(db *gorm.DB) {
 		{"IncomeTaxes", SeedIncomeTaxes},
 		{"Units", SeedUnits},
 		{"Channels", SeedChannels},
-		{"Currencys", SeedCurrencys},
+		{"Currencies", SeedCurrencies},
 	}
 
 	var wg sync.WaitGroup
@@ -178,15 +178,15 @@ func SeedChannels(db *gorm.DB) error {
 }
 
 
-func SeedCurrencys(db *gorm.DB) error {
-	currencys := []models.Currency{
+func SeedCurrencies(db *gorm.DB) error {
+	currencies := []models.Currency{
 		{Code: "MDL", Name: "Leu moldovenesc", Description: "Moldovan Leu", Symbol: "L", IsBase: true},
 		{Code: "USD", Name: "Dollar american", Description: "United States Dollar", Symbol: "$"},
 		{Code: "EUR", Name: "Euro", Description: "European Union Euro", Symbol: "€"},
 		{Code: "RON", Name: "Leu românesc", Description: "Romanian Leu", Symbol: "L"},
 	}
 
-	for _, currency := range currencys {
+	for _, currency := range currencies {
 		// Check if it already exists
 		var existing models.Currency
 		if err := db.Where("name = ?", currency.Name).First(&existing).Error; err == gorm.ErrRecordNotFound {

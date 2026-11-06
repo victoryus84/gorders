@@ -21,6 +21,7 @@ type Product struct {
 	VatTax         VatTax       `gorm:"foreignKey:VatTaxID;references:ID"`       // Taxa VAT a produsului
 	VatTaxID       uint         `gorm:"not null"`                                // ID-ul taxei VAT
 	Article        string       `gorm:"type:varchar(100)"`                       // Articolul produsului (opțional)
+	Prices         []PriceProduct `gorm:"foreignKey:ProductID"`                  // Lista de prețuri asociate produsului
 }
 
 // ********** ProductGroup - Grupa de Produse **********
@@ -45,6 +46,9 @@ type PriceType struct {
 	Description      string         `gorm:"type:text"`                                 // Descrierea tipiului de preț
 	PriceTypeGroup   PriceTypeGroup `gorm:"foreignKey:PriceTypeGroupID;references:ID"` // Grupa de tipuri de preț din care face parte
 	PriceTypeGroupID *uint          `gorm:"column:price_type_group_id"`                // ID-ul grupei de tipuri de preț
+	CurrencyID       uint           `gorm:"not null"`                                  // ID-ul monedei
+	Currency         Currency       `gorm:"foreignKey:CurrencyID;references:ID"`       // Moneda în care este exprimat prețul
+	VATIncluded      bool           `gorm:"default:false"`                             // Indică dacă prețul include TVA
 }
 
 type PriceTypeGroup struct {

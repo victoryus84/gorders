@@ -30,11 +30,12 @@ type ProductPriceDTO struct {
 	PriceTypeCode   string  `json:"price_type_code" xml:"price_type_code" binding:"required"`
 }
 
-type TypePriceDTO struct {
-	SyncID      string  `json:"sync_id" xml:"sync_id"`
-	Code        string  `json:"code" xml:"code" binding:"required"`
-	Name        string  `json:"name" xml:"name" binding:"required"`
-	Price       float64 `json:"price" xml:"price" binding:"required"`
-	Description string  `json:"description,omitempty" xml:"description,omitempty"`
-	ParentCode  string  `json:"parent_code,omitempty" xml:"parent_code,omitempty"`
+type PriceTypeDTO struct {
+	SyncID      string `json:"sync_id" xml:"sync_id"`
+	Code        string `json:"code" xml:"code" binding:"required"`               // ex: "RETAIL", "WHOLESALE"
+	Name        string `json:"name" xml:"name" binding:"required"`               // ex: "Preț cu amănuntul"
+	CurrencyCode string `json:"currency_code" xml:"currency_code" binding:"required"` // <--- ADAUGAT: ex: "MDL", "EUR"
+	Description string `json:"description,omitempty" xml:"description,omitempty"`
+	ParentCode  string `json:"parent_code,omitempty" xml:"parent_code,omitempty"` // Opțional (dacă depinde de alt preț)
+	IsActive    bool   `json:"is_active" xml:"is_active"`
 }

@@ -27,6 +27,7 @@ type productService struct {
 	rep_prd repository.ProductRepository
 	rep_unt repository.UnitRepository
 	rep_vat repository.VatTaxRepository
+	rep_cur repository.CurrencyRepository
 	cfg     *config.Config
 	kfk     *kafka.Producer
 }
@@ -189,65 +190,152 @@ func (svc *productService) ProcessProductGroupImport(requests []dto.ProductGroup
 	}
 }
 
-func (svc *productService) ProcessProductPriceImport(requests []dto.ProductPriceDTO) dto.ImportResult {
-    // Am corectat PriceProduct în ProductPrice ca să se potrivească
-    created := make([]*models.PriceProduct, 0)
-    skipped := make([]map[string]any, 0)
-    
-    // topic := svc.cfg.GetTopic("product_prices") // Decomentează când implementezi trimiterea către Kafka
+func (svc *productService) ProcessPriceTypeImport(requests []dto.PriceTypeDTO) dto.ImportResult {
+	created := make([]*models.PriceType, 0)
+	skipped := make([]map[string]any, 0)
+	
+	// topic := svc.cfg.GetTopic("price_types") // Pentru viitor (Kafka)
+	
+	// 1. Încărcăm dicționarul de valute (ex: "EUR" -> 2, "MDL" -> 1)
+	// NOTĂ: Dacă folosești alt nume pentru repo-ul de valute, modifică svc.currencyRepo
+	currencyMap, _ := svc.rep_cur.GetCurrencyCodeMap() 
 
-   for _, req := range requests {
-    // A. Validare de bază
-    if req.Price == 0 {
-        skipped = append(skipped, map[string]any{
-			"price": req.ProductCode, 
-			"reason": "missing price",
-		})
-        continue
-    }
-
-    // --- NOU: LOGICA DE CONVERSIE A DATEI ---
-    var dateFromPtr *time.Time // Implicit este nil (null)
-    if req.DateFrom != "" {
-        // Transformăm textul în time.Time. 
-        // time.RFC3339 așteaptă formatul standard gen: "2026-10-05T15:04:05Z"
-        parsedTime, err := time.Parse(time.RFC3339, req.DateFrom)
-        if err != nil {
-            // Dacă 1C trimite o dată greșită, sărim peste produs
-            skipped = append(skipped, map[string]any{
-				"code": req.ProductCode, 
-				"reason": "invalid_date_format",
+	// 2. Parcurgem cererile venite din 1C
+	for _, req := range requests {
+		// Validare
+		if strings.TrimSpace(req.Code) == "" || strings.TrimSpace(req.Name) == "" {
+			skipped = append(skipped, map[string]any{
+				"code":   req.Code,
+				"reason": "missing_required_fields",
 			})
-            continue
-        }
-        dateFromPtr = &parsedTime // Luăm adresa memoriei (pointerul) ca să se potrivească cu *time.Time
-    }
+			continue
+		}
 
-    // C. Mapare DTO -> Model
-    productprice := &models.PriceProduct{
-        Price:    req.Price,
-        DateFrom: dateFromPtr, // <--- Acum e pointerul corect! Dacă textul era gol, va fi nil.
-    }
-        // D. Salvare (unul câte unul) - Dacă ai multe, pe viitor facem aici acel UpsertBatch!
-        if err := svc.rep_prd.UpsertProductPrice(productprice); err != nil {
-            skipped = append(skipped, map[string]any{
-				"code": req.ProductCode, 
+		// Găsim ID-ul valutei pe baza codului (ex: "MDL")
+		currencyID, ok := currencyMap[req.CurrencyCode]
+		if !ok {
+			skipped = append(skipped, map[string]any{
+				"code":          req.Code,
+				"currency_code": req.CurrencyCode,
+				"reason":        "currency_not_found_in_db",
+			})
+			continue
+		}
+
+		// Mapare DTO -> Model
+		priceType := &models.PriceType{
+			Code:        req.Code,
+			Name:        req.Name,
+			// Descrierea, dacă o ai în model, o pui aici:
+			// Description: req.Description, 
+			CurrencyID:  currencyID, // Acum salvăm ID-ul corect al valutei!
+		}
+
+		// Salvare
+		// NOTĂ: Ajustează svc.rep_prd la repo-ul tău real pentru tipuri de preț dacă este diferit
+		if err := svc.rep_prd.UpsertPriceType(priceType); err != nil {
+			skipped = append(skipped, map[string]any{
+				"code":   req.Code,
 				"reason": "upsert_failed: " + err.Error(),
 			})
-            continue
-        }
+			continue
+		}
 
-        created = append(created, productprice)
-    }
+		created = append(created, priceType)
+	}
 
-    // AICI se termină funcția de import!
-    return dto.ImportResult{
-        Status:         "success",
-        TotalProcessed: len(created),
-        TotalSkipped:   len(skipped),
-        ErrorsPreview:  svc.limitErrors(skipped, 20),
-        Message:        "Import prețuri finalizat",
-    }
+	return dto.ImportResult{
+		Status:         "success",
+		TotalProcessed: len(created),
+		TotalSkipped:   len(skipped),
+		ErrorsPreview:  svc.limitErrors(skipped, 20),
+		Message:        "Import tipuri de preț finalizat",
+	}
+}
+
+func (svc *productService) ProcessProductPriceImport(requests []dto.ProductPriceDTO) dto.ImportResult {
+	created := make([]*models.PriceProduct, 0)
+	skipped := make([]map[string]any, 0)
+	
+	// topic := svc.cfg.GetTopic("product_prices") // Pentru viitor (Kafka)
+
+	// --- INIȚIALIZARE DICȚIONARE (CA SISTEMUL SĂ ȘTIE ID-URILE) ---
+	// Se încarcă o singură dată la începutul funcției!
+	productMap, _ := svc.rep_prd.GetProductIDMap()       // Caută ID produs după cod
+	priceTypeMap, _ := svc.rep_prd.GetPriceTypeIDMap()   // Caută ID tip preț după cod
+
+	for _, req := range requests {
+		// A. Validare de bază
+		if req.Price == 0 {
+			skipped = append(skipped, map[string]any{
+				"product_code": req.ProductCode, // Corectat: ca să știi la ce produs lipsește prețul
+				"price":        req.Price,       // Corectat: ca să vezi că e 0
+				"reason":       "missing price",
+			})
+			continue
+		}
+
+		// B. EXTRAGERE ID-URI DIN DICȚIONARE
+		productID, okProd := productMap[req.ProductCode]
+		if !okProd {
+			skipped = append(skipped, map[string]any{
+				"product_code": req.ProductCode,
+				"reason":       "product_not_found_in_db",
+			})
+			continue
+		}
+
+		priceTypeID, okType := priceTypeMap[req.PriceTypeCode]
+		if !okType {
+			skipped = append(skipped, map[string]any{
+				"price_type_code": req.PriceTypeCode,
+				"reason":          "price_type_not_found_in_db",
+			})
+			continue
+		}
+
+		// C. LOGICA DE CONVERSIE A DATEI
+		var dateFromPtr *time.Time // Implicit este nil (null)
+		if req.DateFrom != "" {
+			parsedTime, err := time.Parse(time.RFC3339, req.DateFrom)
+			if err != nil {
+				skipped = append(skipped, map[string]any{
+					"product_code": req.ProductCode, 
+					"reason":       "invalid_date_format",
+				})
+				continue
+			}
+			dateFromPtr = &parsedTime 
+		}
+
+		// D. Mapare DTO -> Model GORM
+		productprice := &models.PriceProduct{
+			ProductID:   productID,   // <-- Acum GORM știe al cui este prețul!
+			PriceTypeID: priceTypeID, // <-- Acum GORM știe ce fel de preț este!
+			Price:       req.Price,
+			DateFrom:    dateFromPtr, 
+		}
+
+		// E. Salvare
+		if err := svc.rep_prd.UpsertProductPrice(productprice); err != nil {
+			skipped = append(skipped, map[string]any{
+				"product_code": req.ProductCode, 
+				"reason":       "upsert_failed: " + err.Error(),
+			})
+			continue
+		}
+
+		created = append(created, productprice)
+	}
+
+	// AICI se termină funcția de import!
+	return dto.ImportResult{
+		Status:         "success",
+		TotalProcessed: len(created),
+		TotalSkipped:   len(skipped),
+		ErrorsPreview:  svc.limitErrors(skipped, 20),
+		Message:        "Import prețuri finalizat",
+	}
 }
 
 // GetProducts aduce tot nomenclatorul și îl mapează în DTO-uri pentru Flutter

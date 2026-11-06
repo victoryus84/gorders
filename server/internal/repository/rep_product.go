@@ -20,6 +20,9 @@ type ProductRepository interface {
 	GetAllProductGroups() ([]models.ProductGroup, error)
 	GetGroupIDMap() (map[string]uint, error)
 	// Price product methods
+	GetProductIDMap() (map[string]uint, error)
+	GetPriceTypeIDMap() (map[string]uint, error)
+	UpsertPriceType(priceType *models.PriceType) error
 	UpsertProductPrice(price *models.PriceProduct) error
 }
 
@@ -129,8 +132,45 @@ func (rep *productRepository) GetAllProductGroups() ([]models.ProductGroup, erro
 // METODE SPECIFICE PENTRU PRETURI
 // ==========================================
 func (rep *productRepository) UpsertProductPrice(price *models.PriceProduct) error {
+	// Aici folosești ProductID și PriceTypeID pentru constrângerea de unicitate dacă vrei
+	// Sau Code, dacă tabela ta PriceProduct are un câmp Code unic trimis de 1C.
+	// Presupunând că ai un Code unic:
 	return rep.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "code"}},
 		DoUpdates: clause.AssignmentColumns([]string{"price"}),
 	}).Create(price).Error
+}
+
+func (rep *productRepository) UpsertPriceType(priceType *models.PriceType) error {
+	// Aceasta este funcția lipsă!
+	return rep.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "code"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "currency_id", "updated_at"}),
+	}).Create(priceType).Error
+}
+
+func (rep *productRepository) GetProductIDMap() (map[string]uint, error) {
+	var products []models.Product
+	if err := rep.db.Select("id", "code").Find(&products).Error; err != nil {
+		return nil, err
+	}
+
+	productMap := make(map[string]uint)
+	for _, p := range products {
+		productMap[p.Code] = p.ID
+	}
+	return productMap, nil
+}
+
+func (rep *productRepository) GetPriceTypeIDMap() (map[string]uint, error) {
+	var priceTypes []models.PriceType
+	if err := rep.db.Select("id", "code").Find(&priceTypes).Error; err != nil {
+		return nil, err
+	}
+
+	priceTypeMap := make(map[string]uint)
+	for _, pt := range priceTypes {
+		priceTypeMap[pt.Code] = pt.ID
+	}
+	return priceTypeMap, nil
 }
