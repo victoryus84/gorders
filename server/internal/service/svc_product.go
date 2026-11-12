@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -84,6 +85,8 @@ func (svc *productService) ProcessProductImport(requests []dto.ProductDTO) dto.I
 			continue
 		}
 
+		fmt.Printf("Cod căutat: '%s'. Conținut map: %+v\n", req.GroupCode, groupMap)
+		
 		// Mapare via Helpers
 		dbUnitID := svc.resolveUnitID(req.Unit, unitMap)
 		dbVatID := svc.resolveVatID(req.VatCode, vatMap)
