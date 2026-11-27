@@ -10,7 +10,7 @@ export
 # Română: Construiește și pornește întreaga stivă
 # Русский: Построить и запустить весь стек
 build:
-	docker compose -f compose-prod.yml up --build -d
+	COMPOSE_PARALLEL_LIMIT=1 DOCKER_BUILDKIT=1 docker compose -f compose-prod.yml build --progress=plain --memory=2g
 
 # English: Start the entire stack in detached mode
 # Română: Pornește întreaga stivă în mod detached
