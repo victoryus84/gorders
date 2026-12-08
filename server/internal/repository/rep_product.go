@@ -82,6 +82,10 @@ func (rep *productRepository) UpsertProductsBatch(items []models.Product, batchS
 	}).CreateInBatches(items, batchSize).Error
 }
 
+func (rep *productRepository) GetProductIDMap() (map[string]uint, error) {
+	return loadCodeIDMap(rep.db, &models.Product{})
+}
+
 func (rep *productRepository) GetAllProducts() ([]models.Product, error) {
 	var products []models.Product
 
@@ -110,16 +114,7 @@ func (rep *productRepository) UpsertProductGroup(group *models.ProductGroup) err
 }
 
 func (rep *productRepository) GetGroupIDMap() (map[string]uint, error) {
-	var groups []models.ProductGroup
-	if err := rep.db.Select("id", "code").Find(&groups).Error; err != nil {
-		return nil, err
-	}
-
-	groupMap := make(map[string]uint)
-	for _, g := range groups {
-		groupMap[g.Code] = g.ID
-	}
-	return groupMap, nil
+	return loadCodeIDMap(rep.db, &models.ProductGroup{})
 }
 
 func (rep *productRepository) GetAllProductGroups() ([]models.ProductGroup, error) {
@@ -149,28 +144,6 @@ func (rep *productRepository) UpsertPriceType(priceType *models.PriceType) error
 	}).Create(priceType).Error
 }
 
-func (rep *productRepository) GetProductIDMap() (map[string]uint, error) {
-	var products []models.Product
-	if err := rep.db.Select("id", "code").Find(&products).Error; err != nil {
-		return nil, err
-	}
-
-	productMap := make(map[string]uint)
-	for _, p := range products {
-		productMap[p.Code] = p.ID
-	}
-	return productMap, nil
-}
-
 func (rep *productRepository) GetPriceTypeIDMap() (map[string]uint, error) {
-	var priceTypes []models.PriceType
-	if err := rep.db.Select("id", "code").Find(&priceTypes).Error; err != nil {
-		return nil, err
-	}
-
-	priceTypeMap := make(map[string]uint)
-	for _, pt := range priceTypes {
-		priceTypeMap[pt.Code] = pt.ID
-	}
-	return priceTypeMap, nil
+	return loadCodeIDMap(rep.db, &models.PriceType{})
 }

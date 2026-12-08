@@ -19,14 +19,14 @@ type UserService interface {
 }
 
 // Structura privată cu câmpurile necesare
-type userService struct {
+type usrSvc struct {
 	rep repository.UserRepository // l-am numit 'repo' pentru că așa îl folosești în metode
 	cfg  *config.Config            // am adăugat cfg aici ca să poată fi salvat
 }
 
 // Constructorul
 func NewUserService(rep repository.UserRepository, cfg *config.Config) UserService {
-	return &userService{
+	return &usrSvc{
 		rep: rep,
 		cfg:  cfg,
 	}
@@ -34,7 +34,7 @@ func NewUserService(rep repository.UserRepository, cfg *config.Config) UserServi
 
 // METODELE - toate folosesc receiver-ul (s *userService) cu "u" mic!
 
-func (svc *userService) Signup(email, password, role string) error {
+func (svc *usrSvc) Signup(email, password, role string) error {
 	if !svc.cfg.AllowSignup {
 		return fmt.Errorf("înregistrarea utilizatorilor este dezactivată")
 	}
@@ -54,7 +54,7 @@ func (svc *userService) Signup(email, password, role string) error {
 	return svc.rep.CreateUser(user)
 }
 
-func (svc *userService) Login(email, password string) (string, error) {
+func (svc *usrSvc) Login(email, password string) (string, error) {
 	user, err := svc.rep.FindUserByEmail(email)
 	if err != nil {
 		return "", err

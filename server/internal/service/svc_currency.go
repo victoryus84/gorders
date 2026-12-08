@@ -11,14 +11,14 @@ type CurrencyService interface {
 }
 
 // 2. STRUCTURA PRIVATĂ
-type currencyService struct {
+type crySvc struct {
 	rep repository.CurrencyRepository
 }
 
 func NewCurrencyService(rep repository.CurrencyRepository) CurrencyService {
-	return &currencyService{rep: rep}
+	return &crySvc{rep: rep}
 }
 
-func (svc *currencyService) FindAll() ([]models.Currency, error) {
+func (svc *crySvc) FindAll() ([]models.Currency, error) {
 	return svc.rep.FindAll()
 }

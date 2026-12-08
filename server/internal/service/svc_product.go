@@ -24,7 +24,7 @@ type ProductService interface {
 }
 
 // 2. STRUCTURA PRIVATĂ
-type productService struct {
+type prdSvc struct {
 	rep_prd repository.ProductRepository
 	rep_unt repository.UnitRepository
 	rep_vat repository.VatTaxRepository
@@ -40,7 +40,7 @@ func NewProductService(
 	rep_vat repository.VatTaxRepository,
 	cfg *config.Config,
 	kfk *kafka.Producer) ProductService {
-	return &productService{
+	return &prdSvc{
 		rep_prd: rep_prd,
 		rep_unt: rep_unt,
 		rep_vat: rep_vat,
@@ -50,7 +50,7 @@ func NewProductService(
 }
 
 // 4. IMPLEMENTAREA LOGICII DE SINCRONIZARE
-func (svc *productService) ProcessProductImport(requests []dto.ProductDTO) dto.ImportResult {
+func (svc *prdSvc) ProcessProductImport(requests []dto.ProductDTO) dto.ImportResult {
 	if len(requests) == 0 {
 		return dto.ImportResult{
 			Status:  "success",
@@ -123,7 +123,7 @@ func (svc *productService) ProcessProductImport(requests []dto.ProductDTO) dto.I
 	}
 }
 
-func (svc *productService) ProcessProductGroupImport(requests []dto.ProductGroupDTO) dto.ImportResult {
+func (svc *prdSvc) ProcessProductGroupImport(requests []dto.ProductGroupDTO) dto.ImportResult {
 	created := make([]*models.ProductGroup, 0)
 	skipped := make([]map[string]any, 0)
 	topic := svc.cfg.GetTopic("product_groups")
@@ -193,7 +193,7 @@ func (svc *productService) ProcessProductGroupImport(requests []dto.ProductGroup
 	}
 }
 
-func (svc *productService) ProcessPriceTypeImport(requests []dto.PriceTypeDTO) dto.ImportResult {
+func (svc *prdSvc) ProcessPriceTypeImport(requests []dto.PriceTypeDTO) dto.ImportResult {
 	created := make([]*models.PriceType, 0)
 	skipped := make([]map[string]any, 0)
 	
@@ -201,7 +201,14 @@ func (svc *productService) ProcessPriceTypeImport(requests []dto.PriceTypeDTO) d
 	
 	// 1. Încărcăm dicționarul de valute (ex: "EUR" -> 2, "MDL" -> 1)
 	// NOTĂ: Dacă folosești alt nume pentru repo-ul de valute, modifică svc.currencyRepo
-	currencyMap, _ := svc.rep_cur.GetCurrencyCodeMap() 
+	currencyMap, err := svc.rep_cur.GetCurrencyCodeMap() 
+	if err != nil {
+	logger.LogError("Eroare la încărcarea dicționarului de valute", err)
+	return dto.ImportResult{
+		Status:  "error",
+		Message: "Import oprit: nu s-au putut încărca valutele din baza de date: " + err.Error(),
+	}
+	}
 
 	// 2. Parcurgem cererile venite din 1C
 	for _, req := range requests {
@@ -256,7 +263,7 @@ func (svc *productService) ProcessPriceTypeImport(requests []dto.PriceTypeDTO) d
 	}
 }
 
-func (svc *productService) ProcessProductPriceImport(requests []dto.ProductPriceDTO) dto.ImportResult {
+func (svc *prdSvc) ProcessProductPriceImport(requests []dto.ProductPriceDTO) dto.ImportResult {
 	created := make([]*models.PriceProduct, 0)
 	skipped := make([]map[string]any, 0)
 	
@@ -342,7 +349,7 @@ func (svc *productService) ProcessProductPriceImport(requests []dto.ProductPrice
 }
 
 // GetProducts aduce tot nomenclatorul și îl mapează în DTO-uri pentru Flutter
-func (svc *productService) GetProducts() ([]dto.ProductDTO, error) {
+func (svc *prdSvc) GetProducts() ([]dto.ProductDTO, error) {
 	// 1. Aducem modelele brute din DB (care includ relațiile via Preload)
 	// Notă: Dacă în repozitoriul tău metoda se numește altfel (ex: GetAllProducts), modifică aici:
 	products, err := svc.rep_prd.GetAllProducts() 
@@ -382,7 +389,7 @@ func (svc *productService) GetProducts() ([]dto.ProductDTO, error) {
 
 // --- HELPER METODE PRIVATE ---
 
-func (svc *productService) resolveUnitID(code string, unitMap map[string]uint) uint {
+func (svc *prdSvc) resolveUnitID(code string, unitMap map[string]uint) uint {
 	if unitMap != nil {
 		if id, ok := unitMap[strings.TrimSpace(code)]; ok && id != 0 {
 			return id
@@ -391,7 +398,7 @@ func (svc *productService) resolveUnitID(code string, unitMap map[string]uint) u
 	return 1
 }
 
-func (svc *productService) resolveVatID(code string, vatMap map[string]uint) uint {
+func (svc *prdSvc) resolveVatID(code string, vatMap map[string]uint) uint {
 	if vatMap != nil {
 		if id, ok := vatMap[strings.TrimSpace(code)]; ok && id != 0 {
 			return id
@@ -400,7 +407,7 @@ func (svc *productService) resolveVatID(code string, vatMap map[string]uint) uin
 	return 1
 }
 
-func (svc *productService) resolveGroupID(code string, groupMap map[string]uint) *uint {
+func (svc *prdSvc) resolveGroupID(code string, groupMap map[string]uint) *uint {
 	if groupMap != nil {
 		if id, ok := groupMap[strings.TrimSpace(code)]; ok && id != 0 {
 			return &id
@@ -409,7 +416,7 @@ func (svc *productService) resolveGroupID(code string, groupMap map[string]uint)
 	return nil
 }
 
-func (svc *productService) limitErrors(skipped []map[string]any, limit int) []map[string]any {
+func (svc *prdSvc) limitErrors(skipped []map[string]any, limit int) []map[string]any {
 	if len(skipped) > limit {
 		return skipped[:limit]
 	}

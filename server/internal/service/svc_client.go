@@ -25,7 +25,7 @@ type ClientService interface {
 }
 
 // 2. Facem structura PRIVATĂ
-type clientService struct {
+type cltSvc struct {
 	rep repository.ClientRepository
 	cfg *config.Config
 	kfk *kafka.Producer
@@ -35,14 +35,14 @@ func NewClientService(
 	rep repository.ClientRepository, // <-- Am adăugat prefixul repository.
 	cfg *config.Config,
 	kfk *kafka.Producer) ClientService {
-	return &clientService{
+	return &cltSvc{
 		rep: rep,
 		cfg: cfg,
 		kfk: kfk} // Același stil compact și frumos
 }
 
 // ProcessClientImport - Logica masivă de import pe care am scos-o din Handler
-func (svc *clientService) ProcessClientImport(requests []dto.ClientDTO) dto.ImportResult {
+func (svc *cltSvc) ProcessClientImport(requests []dto.ClientDTO) dto.ImportResult {
 	// 1. Pregătim "cutia" în care adunăm clienții
 	clientsToSave := make([]*models.Client, 0, len(requests))
 	skipped := make([]map[string]any, 0)
@@ -100,11 +100,18 @@ func (svc *clientService) ProcessClientImport(requests []dto.ClientDTO) dto.Impo
 	}
 
 	// 4. KAFKA: Acum că știm că s-au salvat 100% cu succes în Postgres, îi trimitem către Kafka
-	for _, mod_client := range clientsToSave {
+	sem := make(chan struct{}, 20)
+
+	for _, item := range clientsToSave {
+		sem <- struct{}{} // Ocupă un slot
 		go func(client *models.Client) {
-			payload, _ := json.Marshal(client)
+			defer func() { <-sem }() // Eliberează slotul la final
+			payload, err := json.Marshal(client)
+			if err != nil {
+				return
+			}
 			_ = svc.kfk.Publish(context.Background(), topic, client.Code, payload)
-		}(mod_client)
+	}(item)
 	}
 
 	return dto.ImportResult{
@@ -116,7 +123,7 @@ func (svc *clientService) ProcessClientImport(requests []dto.ClientDTO) dto.Impo
 	}
 }
 
-func (svc *clientService) ProcessClientGroupImport(requests []dto.ClientGroupDTO) dto.ImportResult {
+func (svc *cltSvc) ProcessClientGroupImport(requests []dto.ClientGroupDTO) dto.ImportResult {
 	created := make([]*models.ClientGroup, 0)
 	skipped := make([]map[string]any, 0)
 	topic := svc.cfg.GetTopic("client_groups")
@@ -187,7 +194,7 @@ func (svc *clientService) ProcessClientGroupImport(requests []dto.ClientGroupDTO
 }
 
 // ProcessAddressImport - Importul de adrese
-func (svc *clientService) ProcessAddressImport(requests []dto.ClientAddressDTO, ownerID uint) dto.ImportResult {
+func (svc *cltSvc) ProcessAddressImport(requests []dto.ClientAddressDTO, ownerID uint) dto.ImportResult {
 	skipped := make([]map[string]any, 0)
 
 	// ==========================================
@@ -264,7 +271,7 @@ func (svc *clientService) ProcessAddressImport(requests []dto.ClientAddressDTO, 
 }
 
 // SearchClients - Caută și mapează rezultatele în DTO-uri curate
-func (svc *clientService) SearchClients(query string) ([]dto.ClientDTO, error) {
+func (svc *cltSvc) SearchClients(query string) ([]dto.ClientDTO, error) {
 	dbClients, err := svc.rep.FindClientsByQuery(query)
 	if err != nil {
 		return nil, err
@@ -291,17 +298,17 @@ func (svc *clientService) SearchClients(query string) ([]dto.ClientDTO, error) {
 }
 
 // Metodele standard (Passthrough către repo)
-func (svc *clientService) SvcGetFirst1000Clients() ([]models.Client, error) {
+func (svc *cltSvc) SvcGetFirst1000Clients() ([]models.Client, error) {
 	return svc.rep.GetFirst1000Clients()
 }
 
-func (svc *clientService) SearchClientByID(id uint) (*models.Client, error) {
+func (svc *cltSvc) SearchClientByID(id uint) (*models.Client, error) {
 	return svc.rep.FindClientByID(id)
 }
 
 // --- Helpers Private ---
 
-func (svc *clientService) sanitizeEmail(email string) *string {
+func (svc *cltSvc) sanitizeEmail(email string) *string {
 	raw := strings.TrimSpace(email)
 	low := strings.ToLower(raw)
 	if low == "" || low == "not inserted" || low == "n/a" || low == "none" {
@@ -310,14 +317,14 @@ func (svc *clientService) sanitizeEmail(email string) *string {
 	return &raw
 }
 
-func (svc *clientService) limitErrors(skipped []map[string]any, limit int) []map[string]any {
+func (svc *cltSvc) limitErrors(skipped []map[string]any, limit int) []map[string]any {
 	if len(skipped) > limit {
 		return skipped[:limit]
 	}
 	return skipped
 }
 
-func (svc *clientService) resolveGroupIDFromMap(code string, groupMap map[string]uint) *uint {
+func (svc *cltSvc) resolveGroupIDFromMap(code string, groupMap map[string]uint) *uint {
 	// 1. Curățăm codul (trim, lower) pentru a evita problemele de formatare și caze sensitivity
 	cleanCode := strings.TrimSpace(code)
 	lowerCode := strings.ToLower(cleanCode)

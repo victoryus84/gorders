@@ -26,18 +26,18 @@ type ContractService interface {
 	GetContractsByClient(clientID uint) ([]dto.ContractDTO, error)
 }
 
-type contractService struct {
+type ctcSvc struct {
 	rep       repository.ContractRepository
 	clientRep repository.ClientRepository
 }
 
 func NewContractService(rep repository.ContractRepository, clientRep repository.ClientRepository, cfg *config.Config, kp *kafka.Producer) ContractService {
-	return &contractService{rep: rep, clientRep: clientRep}
+	return &ctcSvc{rep: rep, clientRep: clientRep}
 }
 
 // --- LOGICA DE BUSINESS (SYNC) ---
 
-func (svc *contractService) ProcessContractImport(requests []dto.ContractDTO, ownerID uint) dto.ImportResult {
+func (svc *ctcSvc) ProcessContractImport(requests []dto.ContractDTO, ownerID uint) dto.ImportResult {
 	skipped := make([]map[string]any, 0)
 
 	// ==========================================
@@ -113,7 +113,7 @@ func (svc *contractService) ProcessContractImport(requests []dto.ContractDTO, ow
 	}
 }
 
-func (svc *contractService) GetContractsByClient(clientID uint) ([]dto.ContractDTO, error) {
+func (svc *ctcSvc) GetContractsByClient(clientID uint) ([]dto.ContractDTO, error) {
 	contracts, err := svc.rep.FindContractsByClientID(clientID)
 	if err != nil {
 		return nil, err
@@ -131,7 +131,7 @@ func (svc *contractService) GetContractsByClient(clientID uint) ([]dto.ContractD
 
 // --- HELPER FUNCTIONS (Curățenia din labirint) ---
 
-func (svc *contractService) mapDTOToModel(req dto.ContractDTO, clientID uint, ownerID uint) *models.Contract {
+func (svc *ctcSvc) mapDTOToModel(req dto.ContractDTO, clientID uint, ownerID uint) *models.Contract {
 	return &models.Contract{
 		SyncID:   req.SyncID,
 		Name:     req.Name,
@@ -144,7 +144,7 @@ func (svc *contractService) mapDTOToModel(req dto.ContractDTO, clientID uint, ow
 	}
 }
 
-func (svc *contractService) limitErrors(skipped []map[string]any, limit int) []map[string]any {
+func (svc *ctcSvc) limitErrors(skipped []map[string]any, limit int) []map[string]any {
 	if len(skipped) > limit {
 		return skipped[:limit]
 	}
