@@ -12,6 +12,8 @@ var Module = fx.Options(
         NewContractHandler,
         NewProductHandler,
         NewUserHandler,
+        NewVoucherHandler,
+        NewPaymentHandler,
     ),
     // 2. Aici îi spunem lui Fx să execute funcțiile de mapare a rutelor!
     fx.Invoke(
@@ -20,5 +22,7 @@ var Module = fx.Options(
         RegisterContractRoutes,
         RegisterProductRoutes,
         RegisterUserRoutes,
+        RegisterVoucherRoutes,
+        RegisterPaymentRoutes,
     ),
 )

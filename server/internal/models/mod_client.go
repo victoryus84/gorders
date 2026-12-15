@@ -20,6 +20,9 @@ type Client struct {
 	ClientGroupID *uint           `gorm:"column:client_group_id"`           // Foreign key to ClientGroup
 	ClientType    ClientType      `gorm:"foreignKey:ClientTypeID;not null"` // Tipul clientului ("individual", "company", etc.)
 	ClientTypeID  uint            `gorm:"not null"`                         // Foreign key to ClientType
+	IsPartner     bool            `gorm:"default:false;index"`              // Indică dacă clientul este și partener (acceptă vouchere)
+	PartnerProfile *PartnerProfile     `gorm:"foreignKey:ClientID"`  		// Profilul comercial al partenerului (1-la-1)
+	BankAccounts   []ClientBankAccount `gorm:"foreignKey:ClientID"`  		// Conturile IBAN ale clientului/partenerului (1-la-N)
 	Contracts     []Contract      `gorm:"foreignKey:ClientID"`              // Contractele clientului
 	Addresses     []ClientAddress `gorm:"foreignKey:ClientID"`              // Adresele asociate clientului
 }
@@ -57,4 +60,34 @@ type ClientType struct {
 	gorm.Model
 	UUIDModel `gorm:"embedded"`
 	Name      string `gorm:"type:varchar(20);not null"` // Tipul clientului ("individual", "company", etc.)
+}
+
+// ********** ClientBankAccount - Conturile bancare (IBAN) ale clientului **********
+type ClientBankAccount struct {
+	gorm.Model
+	UUIDModel  `gorm:"embedded"`
+	ClientID   uint     `gorm:"not null;index"`
+	Client     Client   `gorm:"foreignKey:ClientID;references:ID"`
+	IBAN       string   `gorm:"type:varchar(34);uniqueIndex;not null"` // Ex: MD24AG...
+	BankName   string   `gorm:"type:varchar(100);not null"`            // Ex: MAIB, Victoriabank
+	BankCode   string   `gorm:"type:varchar(20)"`                      // BIC / Codul băncii
+	CurrencyID uint     `gorm:"not null"`                              // Valuta contului (MDL, EUR etc.)
+	Currency   Currency `gorm:"foreignKey:CurrencyID;references:ID"`
+	IsDefault  bool     `gorm:"default:false"`
+	IsActive   bool     `gorm:"default:true"`
+}
+
+// ********** PartnerProfile - Extensie 1-la-1 pentru clienții cu IsPartner = true **********
+type PartnerProfile struct {
+	gorm.Model
+	UUIDModel         `gorm:"embedded"`
+	ClientID          uint    `gorm:"uniqueIndex;not null"`
+	DescriptionRo     string  `gorm:"type:text"`
+	DescriptionRu     string  `gorm:"type:text"`
+	DescriptionEn     string  `gorm:"type:text"`
+	LogoURL           string  `gorm:"type:varchar(255)"`
+	WebsiteURL        string  `gorm:"type:varchar(255)"`
+	CommissionPercent float64 `gorm:"type:decimal(5,2);default:0.0"`
+	Status            string  `gorm:"type:varchar(20);default:'pending';index"` // pending, active, suspended
+	UserID            *uint   `gorm:"index"`
 }

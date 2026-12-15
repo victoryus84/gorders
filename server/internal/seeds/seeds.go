@@ -20,6 +20,7 @@ func RunAllSeeds(db *gorm.DB) {
 		{"Units", SeedUnits},
 		{"Channels", SeedChannels},
 		{"Currencies", SeedCurrencies},
+		{"Vouchers", SeedVouchers},
 	}
 
 	var wg sync.WaitGroup
@@ -202,5 +203,96 @@ func SeedCurrencies(db *gorm.DB) error {
 			logger.LogInfo(fmt.Sprintf("⏭️ Currency '%s' already exists\n", currency.Name))
 		}
 	}
+	return nil
+}
+
+// SeedVouchers populează setările globale și temele implicite pentru vouchere (idempotent)
+func SeedVouchers(db *gorm.DB) error {
+	// 1. Setările globale ale modulului de vouchere (înregistrarea unică cu ID = 1)
+	var settings models.VoucherSettings
+	err := db.
+		Where(models.VoucherSettings{Model: gorm.Model{ID: 1}}).
+		Attrs(models.VoucherSettings{
+			MinAmount:             200.0,
+			MaxAmount:             10000.0,
+			AmountStep:            100.0,
+			SplitMinVoucherAmount: 2000.0,
+			SplitMinSpendAmount:   1000.0,
+			DefaultValidityDays:   365,
+			ConfirmTimeoutMinutes: 5,
+			CancelWindowMinutes:   5,
+			RequireLinkPassword:   false,
+		}).
+		FirstOrCreate(&settings).Error
+	if err != nil {
+		return err
+	}
+
+	// 2. Temele vizuale predefinite pentru pagina destinatarului (RO / RU)
+	themes := []models.VoucherTheme{
+		{
+			Code:           "classic_emerald",
+			NameRo:         "Cadou Universal",
+			NameRu:         "Универсальный подарок",
+			NameEn:         "Universal Gift",
+			PrimaryColor:   "#10b981",
+			SecondaryColor: "#064e3b",
+			CustomTextRo:   "Un cadou ales cu grijă, pe care îl poți folosi la oricare dintre partenerii noștri.",
+			CustomTextRu:   "Подарок, выбранный с заботой, который можно использовать у любого из наших партнёров.",
+			CustomTextEn:   "A thoughtfully chosen gift that you can redeem at any of our partners.",
+			IsActive:       true,
+			IsDefault:      true,
+		},
+		{
+			Code:           "birthday_gold",
+			NameRo:         "La Mulți Ani!",
+			NameRu:         "С Днём Рождения!",
+			NameEn:         "Happy Birthday!",
+			PrimaryColor:   "#f59e0b",
+			SecondaryColor: "#78350f",
+			CustomTextRo:   "La mulți ani plini de bucurii și momente frumoase!",
+			CustomTextRu:   "С Днём Рождения! Желаем ярких эмоций и приятных покупок!",
+			CustomTextEn:   "Wishing you a wonderful birthday filled with joy and memorable moments!",
+			IsActive:       true,
+			IsDefault:      false,
+		},
+		{
+			Code:           "love_rose",
+			NameRo:         "Cu Dragoste",
+			NameRu:         "С Любовью",
+			NameEn:         "With Love",
+			PrimaryColor:   "#e11d48",
+			SecondaryColor: "#881337",
+			CustomTextRo:   "Un mic gest pentru o persoană deosebită.",
+			CustomTextRu:   "Небольшой знак внимания для особенного человека.",
+			CustomTextEn:   "A little gesture for someone truly special.",
+			IsActive:       true,
+			IsDefault:      false,
+		},
+		{
+			Code:           "winter_festive",
+			NameRo:         "Sărbători Fericite",
+			NameRu:         "Счастливых Праздников",
+			NameEn:         "Happy Holidays",
+			PrimaryColor:   "#0284c7",
+			SecondaryColor: "#0c4a6e",
+			CustomTextRo:   "Sărbători luminoase și pline de magie alături de cei dragi!",
+			CustomTextRu:   "Светлых и волшебных праздников в кругу близких!",
+			CustomTextEn:   "Wishing you bright and magical holidays with your loved ones!",
+			IsActive:       true,
+			IsDefault:      false,
+		},
+	}
+
+	for _, t := range themes {
+		var existing models.VoucherTheme
+		if err := db.
+			Where(models.VoucherTheme{Code: t.Code}).
+			Attrs(t).
+			FirstOrCreate(&existing).Error; err != nil {
+			return err
+		}
+	}
+
 	return nil
 }

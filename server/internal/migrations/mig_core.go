@@ -13,22 +13,32 @@ func GetAllModels() []interface{} {
 		&models.Currency{},
 		// Main entities
 		&models.User{},
-		// Client methods
+		// Client 
 		&models.Client{},
 		&models.ClientAddress{},
-		// Contract methods
+		&models.ClientBankAccount{},
+		&models.PartnerProfile{},
+		// Contract
 		&models.Contract{},
 		&models.ContractAddress{},
-		// Product methods
+		// Product
 		&models.Product{},
 		&models.ProductGroup{},
 		&models.VatTax{},
 		&models.IncomeTax{},
 		&models.Unit{},
 		&models.PriceProduct{},
+		// Voucher
+    	&models.VoucherTheme{},
+    	&models.VoucherSettings{},
+	    &models.Voucher{},
+    	&models.VoucherTransaction{},
+    	&models.VoucherAuditLog{},
 		// Documents
 		&models.Order{},
 		&models.OrderItem{},
+		// Payment
+		&models.Payment{},
 	}
 }
 
@@ -50,6 +60,15 @@ func TableNameToModel(tableName string) string {
 		"price_products":     "PriceProduct",
 		"orders":             "Order",
 		"order_items":        "OrderItem",
+		// Extensii Client
+		"client_bank_accounts": "ClientBankAccount",
+		"partner_profiles":     "PartnerProfile",
+		// Modul Vouchere Cadou
+		"voucher_themes":       "VoucherTheme",
+		"voucher_settings":     "VoucherSettings",
+		"vouchers":             "Voucher",
+		"voucher_transactions": "VoucherTransaction",
+		"voucher_audit_logs":   "VoucherAuditLog",
 	}
 
 	if v, ok := tableMap[tableName]; ok {

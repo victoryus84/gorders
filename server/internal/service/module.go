@@ -11,4 +11,6 @@ var Module = fx.Provide(
 	NewContractService,
 	NewProductService,
 	NewCurrencyService,
+	NewVoucherService,
+	NewPaymentService,
 )

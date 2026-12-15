@@ -17,4 +17,6 @@ var Module = fx.Provide(
 	NewUnitRepository,
 	NewVatTaxRepository,	
 	NewCurrencyRepository,
+	NewVoucherRepository,
+	NewPaymentRepository,
 )

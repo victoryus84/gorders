@@ -42,6 +42,15 @@ type Config struct {
 	// Kafka
 	KafkaAddr         string
     KafkaTopicPattern string
+
+	// MAIB (Moldova Agroindbank) Payment Gateway
+	MAIBBaseURL       string
+	MAIBProjectID     string
+	MAIBProjectSecret string
+	MAIBSignatureKey  string
+	MAIBCallbackURL   string
+	MAIBOkURL         string
+	MAIBFailURL       string
     
 }
 
