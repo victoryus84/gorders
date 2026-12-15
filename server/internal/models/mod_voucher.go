@@ -6,7 +6,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// ********** VoucherTheme - Designul paginii destinatarului (RU/RO) **********
+// ********** VoucherTheme - Designul paginii destinatarului (RU/RO/EN) **********
 type VoucherTheme struct {
 	gorm.Model
 	UUIDModel      `gorm:"embedded"`
