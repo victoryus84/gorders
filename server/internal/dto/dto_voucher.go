@@ -43,22 +43,25 @@ type MarkPayoutPaidRequest struct {
 // --- RESPONSE DTOs (pentru Web și Flutter, în snake_case) ---
 
 type VoucherPublicResponse struct {
-	Token            string                     `json:"token"`
-	Code             string                     `json:"code"`
-	PinCode          string                     `json:"pin_code"`
-	HasLinkPassword  bool                       `json:"has_link_password"`
-	InitialAmount    float64                    `json:"initial_amount"`
-	RemainingBalance float64                    `json:"remaining_balance"`
-	CurrencyCode     string                     `json:"currency_code"`
-	RecipientName    string                     `json:"recipient_name"`
-	GreetingMessage  string                     `json:"greeting_message"`
-	Language         string                     `json:"language"`
-	Status           string                     `json:"status"`
-	ExpiresAt        time.Time                  `json:"expires_at"`
-	CanSplit         bool                       `json:"can_split"`
-	MinSpendAmount   float64                    `json:"min_spend_amount"`
-	PendingTx        *VoucherTransactionSummary `json:"pending_transaction,omitempty"`
+	Token            string                      `json:"token"`
+	Code             string                      `json:"code"`
+	PinCode          string                      `json:"pin_code"`
+	HasLinkPassword  bool                        `json:"has_link_password"`
+	InitialAmount    float64                     `json:"initial_amount"`
+	RemainingBalance float64                     `json:"remaining_balance"`
+	CurrencyCode     string                      `json:"currency_code"`
+	RecipientName    string                      `json:"recipient_name"`
+	GreetingMessage  string                      `json:"greeting_message"`
+	Language         string                      `json:"language"`
+	Status           string                      `json:"status"`
+	ExpiresAt        time.Time                   `json:"expires_at"`
+	CanSplit         bool                        `json:"can_split"`
+	MinSpendAmount   float64                     `json:"min_spend_amount"`
+	PendingTx        *VoucherTransactionSummary  `json:"pending_transaction,omitempty"`
 	History          []VoucherTransactionSummary `json:"history"`
+	ThemeCode      	 string 					 `json:"theme_code,omitempty"`
+	PrimaryColor   	 string 					 `json:"primary_color,omitempty"`
+	SecondaryColor 	 string 					 `json:"secondary_color,omitempty"`
 }
 
 type VoucherTransactionSummary struct {

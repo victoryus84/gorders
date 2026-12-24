@@ -454,6 +454,13 @@ func (svc *voucherService) mapVoucherToPublicResponse(
 		}
 	}
 
+	var themeCode, primaryColor, secondaryColor string
+	if v.Theme != nil {
+		themeCode = v.Theme.Code
+		primaryColor = v.Theme.PrimaryColor
+		secondaryColor = v.Theme.SecondaryColor
+	}
+
 	return &dto.VoucherPublicResponse{
 		Token:            v.Token,
 		Code:             v.Code,
@@ -470,6 +477,9 @@ func (svc *voucherService) mapVoucherToPublicResponse(
 		MinSpendAmount:   minSpend,
 		PendingTx:        pendingSummary,
 		History:          history,
+		ThemeCode:      themeCode,
+		PrimaryColor:   primaryColor,
+		SecondaryColor: secondaryColor,
 	}
 }
 
