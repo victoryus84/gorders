@@ -1,6 +1,9 @@
 package service
 
-import "go.uber.org/fx"
+import (
+	"github.com/victoryus84/gorders/internal/payment"
+	"go.uber.org/fx"
+)
 
 // Module grupează toți constructorii din stratul de Service.
 // De fiecare dată când adaugi un domeniu nou (ex: ProductService),
@@ -13,4 +16,5 @@ var Module = fx.Provide(
 	NewCurrencyService,
 	NewVoucherService,
 	NewPaymentService,
+	payment.NewMAIBClient,
 )
