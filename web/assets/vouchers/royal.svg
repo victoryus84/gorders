@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="620" viewBox="0 0 1080 620" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Main 135° luxury gradient -->
+    <linearGradient id="royal-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="48%" stop-color="#312e81" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- Controlled ambient light orbs (rich depth without washing out white text) -->
+    <radialGradient id="royal-orb-tl" cx="14%" cy="18%" r="50%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#4f46e5" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="royal-orb-br" cx="88%" cy="88%" r="56%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.16" />
+      <stop offset="58%" stop-color="#020617" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Seamless right-side calm scrim for QR contrast -->
+    <linearGradient id="royal-right-scrim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#020617" stop-opacity="0" />
+      <stop offset="58%" stop-color="#020617" stop-opacity="0" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.30" />
+    </linearGradient>
+
+    <!-- Diagonal satin sheen -->
+    <linearGradient id="royal-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.13" />
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Fine micro-dot texture -->
+    <pattern id="royal-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.1" fill="#ffffff" fill-opacity="0.10" />
+    </pattern>
+
+    <!-- Subtle diamond-bevel texture (modern nod to the classic card pattern) -->
+    <pattern id="royal-tiles" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M0 28 L28 0 L56 28 L28 56 Z" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1" />
+      <polygon points="28,0 56,28 28,28" fill="#ffffff" fill-opacity="0.02" />
+      <polygon points="0,28 28,28 28,56" fill="#020617" fill-opacity="0.045" />
+    </pattern>
+
+    <clipPath id="royal-clip">
+      <rect x="0" y="0" width="1080" height="620" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#royal-clip)">
+    <!-- Base gradient -->
+    <rect width="1080" height="620" fill="url(#royal-bg)" />
+
+    <!-- Subtle geometric layers -->
+    <rect width="1080" height="620" fill="url(#royal-tiles)" />
+    <rect width="1080" height="620" fill="url(#royal-dots)" />
+
+    <!-- Ambient depth glows -->
+    <rect width="1080" height="620" fill="url(#royal-orb-tl)" />
+    <rect width="1080" height="620" fill="url(#royal-orb-br)" />
+
+    <!-- Flowing guilloché-style ribbons (centered vertically so wide crops still look dynamic) -->
+    <path d="M-80 420 C 180 260, 440 520, 740 310 C 900 198, 1020 140, 1180 185 L 1180 680 L -80 680 Z"
+          fill="#020617" fill-opacity="0.16" />
+    <path d="M-60 458 C 210 298, 470 546, 760 348 C 915 244, 1030 200, 1160 238"
+          fill="none" stroke="#c7d2fe" stroke-opacity="0.16" stroke-width="1.5" />
+    <path d="M-60 486 C 210 326, 470 574, 760 376 C 915 272, 1030 228, 1160 266"
+          fill="none" stroke="#c7d2fe" stroke-opacity="0.09" stroke-width="1.2" />
+
+    <!-- Concentric watermark seal arcs (right-top, balanced across banner & card crops) -->
+    <g fill="none" stroke="#c7d2fe" transform="translate(950, 120)">
+      <circle r="180" stroke-opacity="0.09" stroke-width="1.2" />
+      <circle r="235" stroke-opacity="0.065" stroke-width="1" />
+      <circle r="295" stroke-opacity="0.045" stroke-width="1" stroke-dasharray="6 10" />
+    </g>
+
+    <!-- Bottom-left subtle sweeping arcs -->
+    <g fill="none" stroke="#ffffff" transform="translate(40, 620)">
+      <circle r="260" stroke-opacity="0.06" stroke-width="1.2" />
+      <circle r="320" stroke-opacity="0.04" stroke-width="1" />
+    </g>
+
+    <!-- Diagonal satin highlight band -->
+    <polygon points="0,0 560,0 260,620 0,620" fill="url(#royal-sheen)" />
+
+    <!-- Full-width seamless scrim darkening only the right QR zone -->
+    <rect width="1080" height="620" fill="url(#royal-right-scrim)" />
+  </g>
+</svg>

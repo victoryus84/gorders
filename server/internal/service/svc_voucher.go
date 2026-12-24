@@ -85,10 +85,12 @@ func (svc *voucherService) CheckoutVoucher(req dto.CheckoutVoucherRequest, clien
 
 	// Rezolvare temă opțională
 	var themeID *uint
-	if strings.TrimSpace(req.ThemeCode) != "" {
+	resolvedThemeCode := ""
+	if code := strings.TrimSpace(req.ThemeCode); code != "" {
 		if themeMap, err := svc.voucherRepo.GetThemeIDMap(); err == nil {
-			if id, exists := themeMap[strings.TrimSpace(req.ThemeCode)]; exists && id != 0 {
+			if id, exists := themeMap[code]; exists && id != 0 {
 				themeID = &id
+				resolvedThemeCode = code
 			}
 		}
 	}
@@ -158,6 +160,9 @@ func (svc *voucherService) CheckoutVoucher(req dto.CheckoutVoucherRequest, clien
 	})
 
 	voucher.Currency = models.Currency{Code: currencyCode}
+	if resolvedThemeCode != "" {
+		voucher.Theme = &models.VoucherTheme{Code: resolvedThemeCode}
+	}
 	resp := svc.mapVoucherToPublicResponse(voucher, settings, nil)
 	return resp, linkPassPlain, nil
 }
@@ -477,9 +482,9 @@ func (svc *voucherService) mapVoucherToPublicResponse(
 		MinSpendAmount:   minSpend,
 		PendingTx:        pendingSummary,
 		History:          history,
-		ThemeCode:      themeCode,
-		PrimaryColor:   primaryColor,
-		SecondaryColor: secondaryColor,
+		ThemeCode:        themeCode,
+		PrimaryColor:     primaryColor,
+		SecondaryColor:   secondaryColor,
 	}
 }
 
