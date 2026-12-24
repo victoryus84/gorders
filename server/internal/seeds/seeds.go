@@ -231,7 +231,7 @@ func SeedVouchers(db *gorm.DB) error {
 	// 2. Temele vizuale predefinite pentru pagina destinatarului (RO / RU)
 	themes := []models.VoucherTheme{
 		{
-			Code:           "classic_emerald",
+			Code:           "emerald",
 			NameRo:         "Cadou Universal",
 			NameRu:         "Универсальный подарок",
 			NameEn:         "Universal Gift",
@@ -244,7 +244,7 @@ func SeedVouchers(db *gorm.DB) error {
 			IsDefault:      true,
 		},
 		{
-			Code:           "birthday_gold",
+			Code:           "gold",
 			NameRo:         "La Mulți Ani!",
 			NameRu:         "С Днём Рождения!",
 			NameEn:         "Happy Birthday!",
@@ -257,7 +257,7 @@ func SeedVouchers(db *gorm.DB) error {
 			IsDefault:      false,
 		},
 		{
-			Code:           "love_rose",
+			Code:           "rose",
 			NameRo:         "Cu Dragoste",
 			NameRu:         "С Любовью",
 			NameEn:         "With Love",
@@ -270,7 +270,7 @@ func SeedVouchers(db *gorm.DB) error {
 			IsDefault:      false,
 		},
 		{
-			Code:           "winter_festive",
+			Code:           "royal",
 			NameRo:         "Sărbători Fericite",
 			NameRu:         "Счастливых Праздников",
 			NameEn:         "Happy Holidays",
