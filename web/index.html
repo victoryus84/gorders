@@ -855,47 +855,52 @@
         }
 
         function resolveVoucherTheme(v) {
-            if (v) {
-                const primary = (v.primary_color || (v.theme && v.theme.primary_color) || '').trim();
-                const secondary = (v.secondary_color || (v.theme && v.theme.secondary_color) || '').trim();
-                const rawCode = String(v.theme_code || (v.theme && v.theme.code) || '').trim().toLowerCase();
-                
-                // 1. Culori exacte din baza de date / API
-                if (isValidHexColor(primary) && isValidHexColor(secondary)) {
+                const rawCode = String(v?.theme_code || v?.theme?.code || '').trim().toLowerCase();
+
+                // 1. Точные цвета из API (для кастомных тем из БД)
+                if (v?.primary_color && v?.secondary_color) {
                     return {
                         code: rawCode || 'custom',
-                        from: primary,
-                        to: secondary
+                        from: v.primary_color,
+                        to: v.secondary_color,
+                        bg: v.image_url || THEMES[rawCode]?.bg || null,
                     };
                 }
 
-                // 2. Codul temei
+                // 2. Короткий код темы: emerald / gold / royal / rose
                 if (THEMES[rawCode]) {
-                    return { code: rawCode, from: THEMES[rawCode].from, to: THEMES[rawCode].to };
+                    return { code: rawCode, ...THEMES[rawCode] };
                 }
 
-                // 3. ID-ul temei din tabela voucher_themes
-                const rawId = Number(v.theme_id || (v.theme && v.theme.id) || 0);
-                const idKey = THEME_ID_MAP[rawId];
+                // 3. Fallback по ID (если THEME_ID_MAP есть в файле)
+                const idKey = typeof THEME_ID_MAP !== 'undefined' ? THEME_ID_MAP[Number(v?.theme_id)] : null;
                 if (idKey && THEMES[idKey]) {
-                    return { code: idKey, from: THEMES[idKey].from, to: THEMES[idKey].to };
+                    return { code: idKey, ...THEMES[idKey] };
                 }
 
-                // 4. Fallback pentru sesiunea curentă imediat după checkout
-                if (state.createdVoucher && state.createdVoucher.token === v.token && THEMES[state.themeCode]) {
-                    const current = THEMES[state.themeCode];
-                    return { code: state.themeCode, from: current.from, to: current.to };
-                }
+                // 4. Fallback на выбранную в форме тему или emerald
+                const fallbackKey = THEMES[state.themeCode] ? state.themeCode : 'emerald';
+                return { code: fallbackKey, ...THEMES[fallbackKey] };
             }
-
-            return { code: 'emerald', from: THEMES.emerald.from, to: THEMES.emerald.to };
-        }
 
         function applyCardGradient(el, theme) {
             if (!el || !theme) return;
-            el.style.backgroundColor = theme.to;
-            el.style.backgroundImage = `radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px), linear-gradient(135deg, ${theme.from}, ${theme.to})`;
-            el.style.backgroundSize = '18px 18px, 100% 100%';
+            el.classList.remove('card-pattern');
+            el.style.setProperty('background-color', theme.to, 'important');
+
+            const fallback = `radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px), linear-gradient(135deg, ${theme.from}, ${theme.to})`;
+
+            if (theme.bg) {
+                el.style.setProperty('background-image', `url('${theme.bg}'), ${fallback}`, 'important');
+                el.style.setProperty('background-size', 'cover, 18px 18px, 100% 100%', 'important');
+                el.style.setProperty('background-position', 'center, 0 0, 0 0', 'important');
+                el.style.setProperty('background-repeat', 'no-repeat, repeat, no-repeat', 'important');
+            } else {
+                el.style.setProperty('background-image', fallback, 'important');
+                el.style.setProperty('background-size', '18px 18px, 100% 100%', 'important');
+                el.style.setProperty('background-position', '0 0, 0 0', 'important');
+                el.style.setProperty('background-repeat', 'repeat, no-repeat', 'important');
+            }
         }
 
         function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
@@ -996,6 +1001,7 @@
         }
 
         function updateLivePreview() {
+            
             const amount = Number(document.getElementById('amountInput').value) || 0;
             state.amount = amount;
 
@@ -1017,7 +1023,8 @@
 
             const theme = THEMES[state.themeCode] || THEMES.emerald;
             const card = document.getElementById('previewCard');
-            card.className = `rounded-2xl p-6 sm:p-7 text-white shadow-xl card-pattern relative overflow-hidden transition-all duration-300 bg-gradient-to-br ${theme.classes}`;
+            card.className = 'rounded-2xl p-6 sm:p-7 text-white shadow-xl relative overflow-hidden transition-all duration-300';
+            applyCardGradient(card, theme);
 
             document.getElementById('previewAmount').textContent = amount.toLocaleString('ro-RO');
             const recName = document.getElementById('recipientName').value.trim();
@@ -1029,7 +1036,7 @@
 
             updateDevInspector('POST /api/v1/public/vouchers/checkout', buildCheckoutPayload());
         }
-
+        
         async function handleCheckoutSubmit(e) {
             e.preventDefault();
             hideAlert();
@@ -1345,6 +1352,149 @@
             }
         }
 
+        const CARD_BG_CACHE = new Map();
+
+            function loadCardImage(src) {
+                if (!src) return Promise.reject(new Error('No src'));
+                if (CARD_BG_CACHE.has(src)) return CARD_BG_CACHE.get(src);
+
+                const p = new Promise((resolve, reject) => {
+                    const img = new Image();
+                    if (/^https?:\/\//i.test(src) && !src.startsWith(location.origin)) {
+                        img.crossOrigin = 'anonymous';
+                    }
+                    img.onload = () => resolve(img);
+                    img.onerror = (err) => {
+                        CARD_BG_CACHE.delete(src);
+                        reject(err);
+                    };
+                    img.src = src;
+                });
+
+                CARD_BG_CACHE.set(src, p);
+                return p;
+            }
+
+            function drawCover(ctx, img, targetW, targetH) {
+                const natW = img.naturalWidth || img.width;
+                const natH = img.naturalHeight || img.height;
+                if (!natW || !natH) {
+                    ctx.drawImage(img, 0, 0, targetW, targetH);
+                    return;
+                }
+
+                const imgRatio = natW / natH;
+                const boxRatio = targetW / targetH;
+                let sw, sh, sx, sy;
+
+                if (imgRatio > boxRatio) {
+                    sh = natH;
+                    sw = sh * boxRatio;
+                    sx = (natW - sw) / 2;
+                    sy = 0;
+                } else {
+                    sw = natW;
+                    sh = sw / boxRatio;
+                    sx = 0;
+                    sy = (natH - sh) / 2;
+                }
+                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+            }
+
+            function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+                const words = String(text || '').trim().split(/\s+/);
+                let line = '';
+                let lines = 0;
+
+                for (let i = 0; i < words.length; i++) {
+                    const testLine = line ? `${line} ${words[i]}` : words[i];
+                    if (ctx.measureText(testLine).width > maxWidth && line) {
+                        lines++;
+                        if (lines >= maxLines) {
+                            ctx.fillText(`${line}...`, x, y);
+                            return;
+                        }
+                        ctx.fillText(line, x, y);
+                        line = words[i];
+                        y += lineHeight;
+                    } else {
+                        line = testLine;
+                    }
+                }
+                if (line) ctx.fillText(line, x, y);
+            }
+
+            async function downloadCertificatePng() {
+                const v = state.activeVoucherData;
+                if (!v) return;
+
+                const canvas = document.getElementById('exportCanvas');
+                const ctx = canvas.getContext('2d');
+                const theme = resolveVoucherTheme(v);
+
+                // SVG background (with gradient fallback)
+                try {
+                    const bgImg = await loadCardImage(theme.bg);
+                    drawCover(ctx, bgImg, canvas.width, canvas.height);
+                } catch {
+                    const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+                    grad.addColorStop(0, theme.from);
+                    grad.addColorStop(1, theme.to);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+
+                // Subtle card frame
+                ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64);
+
+                // Brand & Title
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.font = 'bold 20px Inter, sans-serif';
+                ctx.fillText(t('cardHeader').toUpperCase(), 70, 95);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 42px Inter, sans-serif';
+                ctx.fillText('ServiDar', 70, 145);
+
+                // Balance / Nominal
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.font = '600 20px Inter, sans-serif';
+                ctx.fillText(t('availableBalanceLabel'), 70, 225);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 72px Inter, sans-serif';
+                ctx.fillText(formatMoney(v.remaining_balance, v.currency_code || 'MDL'), 70, 300);
+
+                // Recipient & Greeting (wrap at 640px so text never hits QR box at x=750)
+                ctx.font = '600 22px Inter, sans-serif';
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                ctx.fillText(`${t('forLabel')} ${v.recipient_name || '—'}`, 70, 375);
+
+                ctx.font = 'italic 22px Inter, sans-serif';
+                ctx.fillStyle = '#ffffff';
+                wrapCanvasText(ctx, v.greeting_message || t('defaultGreeting'), 70, 420, 640, 30, 3);
+
+                // Code & PIN footer
+                ctx.font = 'bold 22px monospace';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(`CODE: ${v.code}   |   PIN: ${v.pin_code}`, 70, 535);
+
+                // Draw generated QR image on right side
+                const qrImg = document.querySelector('#qrcodeContainer img') || document.querySelector('#qrcodeContainer canvas');
+                if (qrImg) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(750, 155, 250, 250);
+                    ctx.drawImage(qrImg, 765, 170, 220, 220);
+                }
+
+                const link = document.createElement('a');
+                link.download = `${v.code || 'ServiDar-Voucher'}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }
+            
         function downloadCertificatePng() {
             const v = state.activeVoucherData;
             if (!v) return;
