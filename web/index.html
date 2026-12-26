@@ -246,7 +246,7 @@
                         data-i18n="universalBadge">Voucher Universal</span>
                 </div>
             </a>
-    
+
             <!-- Rândul 2 pe Mobil / Mijloc pe Desktop: Acțiuni -->
             <div
                 class="order-3 w-full sm:order-2 sm:w-auto sm:ml-auto flex items-center gap-2 border-t border-slate-200 pt-2 sm:border-t-0 sm:pt-0">
@@ -255,13 +255,13 @@
                     data-i18n="navBuy">
                     Cumpără voucher
                 </button>
-    
+
                 <button id="toggleDevBtn" type="button" title="API Inspector"
                     class="whitespace-nowrap inline-flex items-center h-8 text-xs font-mono px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
                     API
                 </button>
             </div>
-    
+
             <!-- Rândul 1 Dreapta: Limbă + Temă Day/Night -->
             <div class="order-2 sm:order-3 flex items-center gap-2 shrink-0">
                 <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5" role="group"
@@ -273,7 +273,7 @@
                     <button type="button" data-lang="en"
                         class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-md transition">EN</button>
                 </div>
-    
+
                 <button id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Toggle day / night theme"
                     title="Day / Night"
                     class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
@@ -756,24 +756,25 @@
         <!-- DEV / API PAYLOAD INSPECTOR DRAWER                                    -->
         <!-- ===================================================================== -->
         <section id="devDrawer"
-            class="hidden mt-8 bg-slate-900 text-slate-100 rounded-2xl p-6 border border-slate-800 shadow-xl">
-            <div class="flex items-center justify-between mb-3">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                    <h3 class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-400">
+            class="hidden mt-8 bg-slate-900 text-slate-100 rounded-2xl p-4 sm:p-6 border border-slate-800 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    <h3
+                        class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-400 break-words">
                         API Inspector (/api/v1/public/vouchers)
                     </h3>
                 </div>
-                <span id="devEndpointLabel" class="font-mono text-xs text-slate-400">POST
+                <span id="devEndpointLabel" class="font-mono text-xs text-slate-400 break-all">POST
                     /api/v1/public/vouchers/checkout</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+                <div class="min-w-0">
                     <p class="text-[11px] font-mono text-slate-400 mb-1">LAST REQUEST PAYLOAD:</p>
                     <pre id="devRequestJson"
                         class="bg-slate-950 rounded-xl p-3.5 text-xs font-mono text-emerald-300 overflow-x-auto max-h-60"></pre>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <p class="text-[11px] font-mono text-slate-400 mb-1">LAST SERVER RESPONSE:</p>
                     <pre id="devResponseJson"
                         class="bg-slate-950 rounded-xl p-3.5 text-xs font-mono text-amber-300 overflow-x-auto max-h-60">// Waiting for API call...</pre>
@@ -1649,7 +1650,7 @@
             const ctx = canvas.getContext('2d');
             const theme = resolveVoucherTheme(v);
 
-            // SVG background (with gradient fallback)
+            // SVG background (with gradient + dot pattern fallback)
             try {
                 const bgImg = await loadCardImage(theme.bg);
                 drawCover(ctx, bgImg, canvas.width, canvas.height);
@@ -1659,81 +1660,14 @@
                 grad.addColorStop(1, theme.to);
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
 
-            // Subtle card frame
-            ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64);
-
-            // Brand & Title
-            ctx.fillStyle = 'rgba(255,255,255,0.8)';
-            ctx.font = 'bold 20px Inter, sans-serif';
-            ctx.fillText(t('cardHeader').toUpperCase(), 70, 95);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '800 42px Inter, sans-serif';
-            ctx.fillText('ServiDar', 70, 145);
-
-            // Balance / Nominal
-            ctx.fillStyle = 'rgba(255,255,255,0.8)';
-            ctx.font = '600 20px Inter, sans-serif';
-            ctx.fillText(t('availableBalanceLabel'), 70, 225);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '800 72px Inter, sans-serif';
-            ctx.fillText(formatMoney(v.remaining_balance, v.currency_code || 'MDL'), 70, 300);
-
-            // Recipient & Greeting (wrap at 640px so text never hits QR box at x=750)
-            ctx.font = '600 22px Inter, sans-serif';
-            ctx.fillStyle = 'rgba(255,255,255,0.9)';
-            ctx.fillText(`${t('forLabel')} ${v.recipient_name || '—'}`, 70, 375);
-
-            ctx.font = 'italic 22px Inter, sans-serif';
-            ctx.fillStyle = '#ffffff';
-            wrapCanvasText(ctx, v.greeting_message || t('defaultGreeting'), 70, 420, 640, 30, 3);
-
-            // Code & PIN footer
-            ctx.font = 'bold 22px monospace';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(`CODE: ${v.code}   |   PIN: ${v.pin_code}`, 70, 535);
-
-            // Draw generated QR image on right side
-            const qrImg = document.querySelector('#qrcodeContainer img') || document.querySelector('#qrcodeContainer canvas');
-            if (qrImg) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(750, 155, 250, 250);
-                ctx.drawImage(qrImg, 765, 170, 220, 220);
-            }
-
-            const link = document.createElement('a');
-            link.download = `${v.code || 'ServiDar-Voucher'}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-        }
-
-        function downloadCertificatePng() {
-            const v = state.activeVoucherData;
-            if (!v) return;
-
-            const canvas = document.getElementById('exportCanvas');
-            const ctx = canvas.getContext('2d');
-            const theme = resolveVoucherTheme(v);
-
-            // Gradient background matching voucher theme
-            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-            grad.addColorStop(0, theme.from);
-            grad.addColorStop(1, theme.to);
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Subtle dot pattern matching card-pattern
-            ctx.fillStyle = 'rgba(255,255,255,0.10)';
-            for (let x = 18; x < canvas.width; x += 22) {
-                for (let y = 18; y < canvas.height; y += 22) {
-                    ctx.beginPath();
-                    ctx.arc(x, y, 1.3, 0, Math.PI * 2);
-                    ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.10)';
+                for (let x = 18; x < canvas.width; x += 22) {
+                    for (let y = 18; y < canvas.height; y += 22) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                 }
             }
 
@@ -1760,15 +1694,14 @@
             ctx.font = '800 72px Inter, sans-serif';
             ctx.fillText(formatMoney(v.remaining_balance, v.currency_code || 'MDL'), 70, 300);
 
-            // Recipient & Greeting (wrapped so it never collides with QR)
+            // Recipient & Greeting (maxWidth 640px so text never collides with QR box at x=750)
             ctx.font = '600 22px Inter, sans-serif';
             ctx.fillStyle = 'rgba(255,255,255,0.9)';
             ctx.fillText(`${t('forLabel')} ${v.recipient_name || '—'}`, 70, 375, 640);
 
             ctx.font = 'italic 22px Inter, sans-serif';
             ctx.fillStyle = '#ffffff';
-            const msg = v.greeting_message || t('defaultGreeting');
-            wrapCanvasText(ctx, msg, 70, 420, 640, 30, 3);
+            wrapCanvasText(ctx, v.greeting_message || t('defaultGreeting'), 70, 420, 640, 30, 3);
 
             // Code & PIN footer
             ctx.font = 'bold 22px monospace';
