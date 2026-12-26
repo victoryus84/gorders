@@ -26,6 +26,7 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
+            transition: background-color 0.2s ease, color 0.2s ease;
         }
 
         .card-pattern {
@@ -49,12 +50,20 @@
             animation: pulseBorder 2s infinite;
         }
 
-        html.dark {
-            color-scheme: dark;
+        .field-error {
+            border-color: #f43f5e !important;
+            box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.2) !important;
         }
 
-        body {
-            transition: background-color 0.2s ease, color 0.2s ease;
+        .field-error-msg {
+            color: #e11d48;
+            font-size: 11px;
+            font-weight: 500;
+            margin-top: 4px;
+        }
+
+        html.dark {
+            color-scheme: dark;
         }
 
         html.dark body {
@@ -223,6 +232,10 @@
         html.dark .keep-light {
             background-color: #ffffff !important;
             border-color: #e2e8f0 !important;
+        }
+
+        html.dark .field-error-msg {
+            color: #fda4af;
         }
     </style>
 </head>
@@ -934,6 +947,9 @@
                 errBuyerPhoneInvalid: 'Numărul de telefon al cumpărătorului este invalid (MD: 8 cifre, ex: 68511110; RO: 9 cifre, ex: 744123456).',
                 errRecipientPhoneInvalid: 'Numărul de telefon al destinatarului este invalid.',
                 phoneHintFormat: 'Numai cifre ({digits} cifre, fără 0 în față — ex: {example})',
+                errFieldRequired: 'Acest câmp este obligatoriu.',
+                errEmailInvalid: 'Introdu o adresă de email validă (ex: ion@exemplu.md).',
+                errFixHighlighted: 'Completează corect câmpurile evidențiate cu roșu.',
             },
             ru: {
                 universalBadge: 'Универсальный ваучер',
@@ -1011,6 +1027,9 @@
                 errBuyerPhoneInvalid: 'Некорректный номер телефона покупателя (MD: 8 цифр, напр.: 68511110; RO: 9 цифр, напр.: 744123456).',
                 errRecipientPhoneInvalid: 'Некорректный номер телефона получателя.',
                 phoneHintFormat: 'Только цифры ({digits} цифр, без 0 в начале — напр.: {example})',
+                errFieldRequired: 'Это поле обязательно для заполнения.',
+                errEmailInvalid: 'Введите корректный email (напр.: ion@exemplu.md).',
+                errFixHighlighted: 'Заполните корректно поля, выделенные красным.',
             },
             en: {
                 universalBadge: 'Universal Voucher',
@@ -1088,6 +1107,9 @@
                 errBuyerPhoneInvalid: 'Invalid buyer phone number (MD: 8 digits, e.g. 68511110; RO: 9 digits, e.g. 744123456).',
                 errRecipientPhoneInvalid: 'Invalid recipient phone number.',
                 phoneHintFormat: 'Digits only ({digits} digits, no leading 0 — e.g. {example})',
+                errFieldRequired: 'This field is required.',
+                errEmailInvalid: 'Enter a valid email address (e.g. john@example.com).',
+                errFixHighlighted: 'Please fill in the highlighted fields correctly.',
             }
         };
 
@@ -1330,25 +1352,54 @@
         async function handleCheckoutSubmit(e) {
             e.preventDefault();
             hideAlert();
+            clearAllFieldErrors();
 
             const payload = buildCheckoutPayload();
-            if (payload.amount < 200 || payload.amount > 10000 || payload.amount % 100 !== 0) {
-                showAlert(t('errAmountRange'), 'error');
-                return;
-            }
-            if (!payload.buyer_name || !payload.buyer_email || !payload.buyer_phone) {
-                showAlert(t('errBuyerRequired'), 'error');
-                return;
+            const invalidIds = [];
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+            // 1. Suma (200 .. 10.000 MDL, pas 100)
+            const amount = Number(payload.amount);
+            if (!amount || amount < 200 || amount > 10000 || amount % 100 !== 0) {
+                setFieldError('amountInput', t('errAmountRange'));
+                invalidIds.push('amountInput');
             }
 
-            if (!validatePhoneField('buyerPhone', { required: true, showEmptyError: true })) {
-                showAlert(t('errBuyerPhoneInvalid'), 'error');
-                document.getElementById('buyerPhone').focus();
-                return;
-            }
+            // 2. Telefon destinatar (opțional — eroare doar dacă s-a completat greșit)
             if (!validatePhoneField('recipientPhone', { required: false })) {
-                showAlert(t('errRecipientPhoneInvalid'), 'error');
-                document.getElementById('recipientPhone').focus();
+                setFieldError('recipientPhone', t('errRecipientPhoneInvalid'));
+                invalidIds.push('recipientPhone');
+            }
+
+            // 3. Nume cumpărător (obligatoriu)
+            if (!payload.buyer_name) {
+                setFieldError('buyerName', t('errFieldRequired'));
+                invalidIds.push('buyerName');
+            }
+
+            // 4. Email cumpărător (obligatoriu + format valid)
+            if (!payload.buyer_email) {
+                setFieldError('buyerEmail', t('errFieldRequired'));
+                invalidIds.push('buyerEmail');
+            } else if (!emailRegex.test(payload.buyer_email)) {
+                setFieldError('buyerEmail', t('errEmailInvalid'));
+                invalidIds.push('buyerEmail');
+            }
+
+            // 5. Telefon cumpărător (obligatoriu — înroșește #buyerPhoneWrap chiar și când e gol)
+            if (!validatePhoneField('buyerPhone', { required: true, showEmptyError: true })) {
+                setFieldError('buyerPhone', t('errBuyerPhoneInvalid'));
+                invalidIds.push('buyerPhone');
+            }
+
+            // Dacă există cel puțin o eroare, ne oprim aici și ducem ecranul la primul câmp
+            if (invalidIds.length > 0) {
+                showAlert(t('errFixHighlighted'), 'error');
+                const firstEl = document.getElementById(invalidIds[0]);
+                if (firstEl) {
+                    firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstEl.focus({ preventScroll: true });
+                }
                 return;
             }
 
@@ -1993,6 +2044,63 @@
             });
         }
 
+        // Error validation for phone fields on blur
+        const VALIDATED_FIELD_IDS = ['amountInput', 'recipientName', 'buyerName', 'buyerEmail', 'buyerPhone', 'recipientPhone'];
+
+        function setFieldError(inputId, message) {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+
+            const wrap = document.getElementById(`${inputId}Wrap`);
+            const target = wrap || el;
+            target.classList.add('field-error');
+
+            // Dacă câmpul are deja <p id="...Hint"> (ex: buyerPhoneHint), nu duplicăm mesajul dedesubt
+            if (document.getElementById(`${inputId}Hint`)) return;
+
+            // Dacă input-ul e într-un container relative (ex: amountInput cu "MDL" în dreapta),
+            // punem mesajul DUPĂ container ca să nu decalăm textul "MDL"
+            const anchor = wrap || (el.parentElement?.classList.contains('relative') ? el.parentElement : el);
+
+            let msgEl = document.getElementById(`${inputId}Error`);
+            if (!msgEl) {
+                msgEl = document.createElement('p');
+                msgEl.id = `${inputId}Error`;
+                msgEl.className = 'field-error-msg';
+                anchor.insertAdjacentElement('afterend', msgEl);
+            }
+            msgEl.textContent = message;
+            msgEl.classList.remove('hidden');
+        }
+
+        function clearFieldError(inputId) {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+
+            const target = document.getElementById(`${inputId}Wrap`) || el;
+            target.classList.remove('field-error');
+
+            const msgEl = document.getElementById(`${inputId}Error`);
+            if (msgEl) {
+                msgEl.textContent = '';
+                msgEl.classList.add('hidden');
+            }
+        }
+
+        function clearAllFieldErrors() {
+            VALIDATED_FIELD_IDS.forEach(clearFieldError);
+        }
+
+        function initFieldErrorListeners() {
+            VALIDATED_FIELD_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const reset = () => clearFieldError(id);
+                el.addEventListener('input', reset);
+                el.addEventListener('change', reset);
+            });
+        }
+
         // Event Bindings
         document.querySelectorAll('.lang-btn').forEach(btn => {
             btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
@@ -2066,6 +2174,7 @@
 
         // Initial Boot
         initPhoneControls();
+        initFieldErrorListeners();
         applyLanguage(state.lang);
         const initialPathMatch = window.location.pathname.match(/^\/gift\/([a-zA-Z0-9_-]+)/);
         const initialQueryToken = new URLSearchParams(window.location.search).get('token');
