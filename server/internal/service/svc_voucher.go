@@ -205,7 +205,9 @@ func (svc *voucherService) GetVoucherByToken(token string) (*dto.VoucherPublicRe
 }
 
 func (svc *voucherService) LookupVoucherForPartner(code, pin string) (*dto.VoucherPublicResponse, error) {
-	if strings.TrimSpace(code) == "" && strings.TrimSpace(pin) == "" {
+	code = strings.TrimSpace(code)
+	pin = strings.TrimSpace(pin)
+	if code == "" && pin == "" {
 		return nil, errors.New("furnizați codul QR sau PIN-ul voucherului")
 	}
 
@@ -214,12 +216,23 @@ func (svc *voucherService) LookupVoucherForPartner(code, pin string) (*dto.Vouch
 		return nil, err
 	}
 
-	voucher, err := svc.voucherRepo.FindVoucherByCodeOrPin(strings.TrimSpace(code), strings.TrimSpace(pin))
+	voucher, err := svc.voucherRepo.FindVoucherByCodeOrPin(code, pin)
 	if err != nil {
 		return nil, err
 	}
 
-	return svc.mapVoucherToPublicResponse(voucher, settings, nil), nil
+	// Expirare automată dacă a depășit data limită (identic cu GetVoucherByToken)
+	if (voucher.Status == "active" || voucher.Status == "partially_used") && time.Now().After(voucher.ExpiresAt) {
+		_ = svc.voucherRepo.UpdateVoucherStatus(voucher.ID, "expired")
+		voucher.Status = "expired"
+	}
+
+	resp := svc.mapVoucherToPublicResponse(voucher, settings, nil)
+	// Partenerul (POS) nu trebuie să primească token-ul privat al linkului sau PIN-ul
+	resp.Token = ""
+	resp.PinCode = ""
+
+	return resp, nil
 }
 
 func (svc *voucherService) InitiateSpend(

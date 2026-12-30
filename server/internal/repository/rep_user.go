@@ -9,6 +9,7 @@ import (
 type UserRepository interface {
     CreateUser(user *models.User) error
     FindUserByEmail(email string) (*models.User, error)
+	FindActivePartnerClientIDByUserID(userID uint) (uint, error)
 }
 
 // 2. Structura privată (cu literă mică)
@@ -32,3 +33,20 @@ func (rep *userRepository) FindUserByEmail(email string) (*models.User, error) {
 	err := rep.db.Where("email = ?", email).First(&user).Error
 	return &user, err
 }
+
+func (rep *userRepository) FindActivePartnerClientIDByUserID(userID uint) (uint, error) {
+	var profile models.PartnerProfile
+	err := rep.db.
+		Select("partner_profiles.client_id").
+		Joins("JOIN clients ON clients.id = partner_profiles.client_id").
+		Where(
+			"partner_profiles.user_id = ? AND partner_profiles.status = ? AND clients.is_partner = ? AND clients.deleted_at IS NULL",
+			userID, "active", true,
+		).
+		First(&profile).Error
+	if err != nil {
+		return 0, err
+	}
+	return profile.ClientID, nil
+}
+

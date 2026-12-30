@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"strings"
 	"errors"
 	"net/http"
 	"strconv"
@@ -132,14 +133,32 @@ func (h *VoucherHandler) ConfirmSpend(c *gin.Context) {
 // --- HANDLERE POS PARTENER ---
 
 func (h *VoucherHandler) PartnerLookup(c *gin.Context) {
-	code := c.Query("code")
-	pin := c.Query("pin")
+	if extractUintFromContext(c, "client_id") == 0 && c.GetString("role") != "admin" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Contul nu este asociat unui partener activ"})
+		return
+	}
+
+	code := strings.TrimSpace(c.Query("code"))
+	pin := strings.TrimSpace(c.Query("pin"))
+	if code == "" && pin == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Furnizați codul QR sau PIN-ul voucherului"})
+		return
+	}
 
 	resp, err := h.svc.LookupVoucherForPartner(code, pin)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		if errors.Is(err, repository.ErrVoucherNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+
+	// Protecție suplimentară până când câmpurile sunt eliminate/mascate în LookupVoucherForPartner
+	resp.Token = ""
+	resp.PinCode = ""
+
 	c.JSON(http.StatusOK, resp)
 }
 
@@ -150,13 +169,7 @@ func (h *VoucherHandler) InitiateSpend(c *gin.Context) {
 		return
 	}
 
-	partnerClientID := extractUintFromContext(c, "client_id")
-	if partnerClientID == 0 {
-		// Permite specificarea din query/header dacă un administrator testează din Postman
-		if qID, err := strconv.ParseUint(c.Query("partner_client_id"), 10, 32); err == nil {
-			partnerClientID = uint(qID)
-		}
-	}
+	partnerClientID := resolvePartnerClientID(c)
 	if partnerClientID == 0 {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Contul nu este asociat unui partener activ"})
 		return
@@ -183,13 +196,13 @@ func (h *VoucherHandler) InitiateSpend(c *gin.Context) {
 }
 
 func (h *VoucherHandler) CancelTransaction(c *gin.Context) {
-	txUUID := c.Param("uuid")
-	partnerClientID := extractUintFromContext(c, "client_id")
+	partnerClientID := resolvePartnerClientID(c)
 	if partnerClientID == 0 {
-		if qID, err := strconv.ParseUint(c.Query("partner_client_id"), 10, 32); err == nil {
-			partnerClientID = uint(qID)
-		}
+		c.JSON(http.StatusForbidden, gin.H{"error": "Contul nu este asociat unui partener activ"})
+		return
 	}
+
+	txUUID := c.Param("uuid")
 
 	var cashierID *uint
 	if uid := extractUintFromContext(c, "user_id"); uid != 0 {
@@ -209,12 +222,12 @@ func (h *VoucherHandler) CancelTransaction(c *gin.Context) {
 }
 
 func (h *VoucherHandler) GetPartnerTransactions(c *gin.Context) {
-	partnerClientID := extractUintFromContext(c, "client_id")
+	partnerClientID := resolvePartnerClientID(c)
 	if partnerClientID == 0 {
-		if qID, err := strconv.ParseUint(c.Query("partner_client_id"), 10, 32); err == nil {
-			partnerClientID = uint(qID)
-		}
+		c.JSON(http.StatusForbidden, gin.H{"error": "Contul nu este asociat unui partener activ"})
+		return
 	}
+
 	payoutStatus := c.Query("payout_status") // "", "unpaid", "paid", "disputed"
 
 	list, err := h.svc.GetPartnerTransactions(partnerClientID, payoutStatus)
@@ -228,8 +241,13 @@ func (h *VoucherHandler) GetPartnerTransactions(c *gin.Context) {
 // --- HANDLERE ADMIN ---
 
 func (h *VoucherHandler) MarkPayoutPaid(c *gin.Context) {
+	if c.GetString("role") != "admin" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Acces permis doar administratorilor"})
+		return
+	}
+
 	txID, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
+	if err != nil || txID == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tranzacție invalid"})
 		return
 	}
@@ -240,10 +258,12 @@ func (h *VoucherHandler) MarkPayoutPaid(c *gin.Context) {
 		return
 	}
 
-	var adminID *uint
-	if uid := extractUintFromContext(c, "user_id"); uid != 0 {
-		adminID = &uid
+	uid := extractUintFromContext(c, "user_id")
+	if uid == 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Identitate administrator lipsă în token"})
+		return
 	}
+	adminID := &uid
 
 	if err := h.svc.MarkPayoutPaid(uint(txID), req, adminID, c.ClientIP()); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -268,4 +288,14 @@ func extractUintFromContext(c *gin.Context, key string) uint {
 	default:
 		return 0
 	}
+}
+
+func resolvePartnerClientID(c *gin.Context) uint {
+	partnerClientID := extractUintFromContext(c, "client_id")
+	if partnerClientID == 0 && c.GetString("role") == "admin" {
+		if qID, err := strconv.ParseUint(c.Query("partner_client_id"), 10, 32); err == nil && qID > 0 {
+			partnerClientID = uint(qID)
+		}
+	}
+	return partnerClientID
 }

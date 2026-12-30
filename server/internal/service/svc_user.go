@@ -64,13 +64,16 @@ func (svc *usrSvc) Login(email, password string) (string, error) {
 		return "", fmt.Errorf("parolă incorectă")
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+	claims := jwt.MapClaims{
 		"user_id": user.ID,
 		"role":    user.Role,
 		"exp":     time.Now().Add(time.Hour * 24 * 7).Unix(),
-	})
+	}
 
-	// Am presupus că JWTSecret se află în config-ul tău.
-	// Dacă se numește altfel în config.Config, modifică 'JWTSecret' cu numele real.
+	if clientID, err := svc.rep.FindActivePartnerClientIDByUserID(user.ID); err == nil && clientID > 0 {
+		claims["client_id"] = clientID
+	}
+	
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(svc.cfg.JWTSecret))
 }

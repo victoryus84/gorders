@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"fmt"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -23,13 +24,21 @@ func AuthJWT() gin.HandlerFunc {
 			return
 		}
 
-		tokenString = strings.TrimPrefix(tokenString, "Bearer ")
+		tokenString = strings.TrimSpace(strings.TrimPrefix(tokenString, "Bearer "))
+		if tokenString == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authorization token required"})
+			c.Abort()
+			return
+		}
 
 		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			}
 			return []byte(cfg.JWTSecret), nil
 		})
 
-		if err != nil || !token.Valid {
+		if err != nil || token == nil || !token.Valid {
 			logger.LogWarn("Invalid token attempt",
 				zap.String("trace_id", c.GetString("trace_id")),
 				zap.Error(err),
@@ -47,11 +56,16 @@ func AuthJWT() gin.HandlerFunc {
 		}
 
 		// Extract user info from claims
-		userID, _ := claims["user_id"].(float64)
-		role, _ := claims["role"].(string)
+		if rawUserID, ok := claims["user_id"].(float64); ok && rawUserID > 0 {
+			c.Set("user_id", uint(rawUserID))
+		}
+		if rawClientID, ok := claims["client_id"].(float64); ok && rawClientID > 0 {
+			c.Set("client_id", uint(rawClientID))
+		}
+		if role, ok := claims["role"].(string); ok {
+			c.Set("role", role)
+		}
 
-		c.Set("user_id", uint(userID))
-		c.Set("role", role)
 		c.Next()
 	}
 }

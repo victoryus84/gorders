@@ -43,9 +43,9 @@ type MarkPayoutPaidRequest struct {
 // --- RESPONSE DTOs (pentru Web și Flutter, în snake_case) ---
 
 type VoucherPublicResponse struct {
-	Token            string                      `json:"token"`
+	Token            string                      `json:"token,omitempty"`
 	Code             string                      `json:"code"`
-	PinCode          string                      `json:"pin_code"`
+	PinCode          string                      `json:"pin_code,omitempty"`
 	HasLinkPassword  bool                        `json:"has_link_password"`
 	InitialAmount    float64                     `json:"initial_amount"`
 	RemainingBalance float64                     `json:"remaining_balance"`
